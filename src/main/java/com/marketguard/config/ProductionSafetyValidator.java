@@ -2,6 +2,7 @@ package com.marketguard.config;
 
 import jakarta.annotation.PostConstruct;
 import java.net.URI;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -14,6 +15,7 @@ public class ProductionSafetyValidator {
 
     private static final int MINIMUM_PASSWORD_LENGTH = 16;
     private static final Pattern OPERATOR_USERNAME = Pattern.compile("[A-Za-z0-9._@-]{3,64}");
+    private static final Pattern LOOPBACK_V4 = Pattern.compile("127(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}");
 
     private final Environment environment;
     private final MarketGuardSecurityProperties security;
@@ -56,6 +58,44 @@ public class ProductionSafetyValidator {
             requireHttps(toss.baseUrl(), "Toss market-data base URL");
             requireHttps(toss.authUrl(), "Toss authentication URL");
         }
+
+        validateBindAddress();
+    }
+
+    /**
+     * Anonymous reads and the H2 console are only acceptable when nothing outside this host can reach them.
+     * A container must listen on 0.0.0.0, so Compose (which publishes the port on host loopback only) declares
+     * that with {@code marketguard.security.loopback-published}; a bare JVM has to bind loopback itself.
+     */
+    private void validateBindAddress() {
+        String address = environment.getProperty("server.address");
+        if (isLoopback(address)) {
+            return;
+        }
+        String shown = StringUtils.hasText(address) ? address : "all interfaces";
+        if (environment.getProperty("spring.h2.console.enabled", Boolean.class, false)) {
+            throw new IllegalStateException("The H2 console must not be exposed on " + shown
+                    + "; bind SERVER_ADDRESS to 127.0.0.1 or disable spring.h2.console.enabled");
+        }
+        if (!security.enabled()
+                && !environment.getProperty("marketguard.security.loopback-published", Boolean.class, false)) {
+            throw new IllegalStateException("Anonymous reads (MARKETGUARD_SECURITY_ENABLED=false) must not listen on "
+                    + shown + "; bind SERVER_ADDRESS to 127.0.0.1, enable security, or set "
+                    + "MARKETGUARD_SECURITY_LOOPBACK_PUBLISHED=true when a container port is published on "
+                    + "host loopback only");
+        }
+    }
+
+    static boolean isLoopback(String address) {
+        if (!StringUtils.hasText(address)) {
+            return false;
+        }
+        String host = address.trim().toLowerCase(Locale.ROOT);
+        if (host.startsWith("[") && host.endsWith("]")) {
+            host = host.substring(1, host.length() - 1);
+        }
+        return host.equals("localhost") || host.equals("::1") || host.equals("0:0:0:0:0:0:0:1")
+                || LOOPBACK_V4.matcher(host).matches();
     }
 
     private void validateOrigins() {

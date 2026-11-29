@@ -1,5 +1,6 @@
 package com.marketguard.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -25,12 +26,78 @@ class ProductionSafetyValidatorTest {
     }
 
     @Test
-    void productionAllowsExplicitlyDisabledAuthentication() {
+    void productionAllowsExplicitlyDisabledAuthenticationBehindLoopbackPublishing() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("prod");
+        environment.setProperty("server.address", "0.0.0.0");
+        environment.setProperty("marketguard.security.loopback-published", "true");
 
         assertThatCode(validator(environment, disabledSecurity(), disabledCollector(), VALID_TOSS)::validate)
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void allowsDisabledAuthenticationOnLoopbackBind() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        environment.setProperty("server.address", "127.0.0.1");
+
+        assertThatCode(validator(environment, disabledSecurity(), disabledCollector(), VALID_TOSS)::validate)
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void refusesAnonymousReadsOnPublicBind() {
+        for (String address : new String[] {"0.0.0.0", "192.168.0.10", "::"}) {
+            MockEnvironment environment = new MockEnvironment();
+            environment.setActiveProfiles("prod");
+            environment.setProperty("server.address", address);
+
+            assertThatThrownBy(validator(environment, disabledSecurity(), disabledCollector(), VALID_TOSS)::validate)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("MARKETGUARD_SECURITY_ENABLED=false");
+        }
+    }
+
+    @Test
+    void refusesAnonymousReadsWhenNoBindAddressIsSet() {
+        assertThatThrownBy(validator(new MockEnvironment(), disabledSecurity(), disabledCollector(), VALID_TOSS)::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("all interfaces");
+    }
+
+    @Test
+    void refusesH2ConsoleOnPublicBindEvenWithAuthentication() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty("server.address", "0.0.0.0");
+        environment.setProperty("spring.h2.console.enabled", "true");
+        MarketGuardSecurityProperties security = new MarketGuardSecurityProperties(
+                true, "operator", "a-secure-password", "", List.of("http://localhost:5050"), 120, 0);
+
+        assertThatThrownBy(validator(environment, security, disabledCollector(), VALID_TOSS)::validate)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("H2 console");
+    }
+
+    @Test
+    void allowsH2ConsoleOnLoopbackBind() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty("server.address", "127.0.0.1");
+        environment.setProperty("spring.h2.console.enabled", "true");
+
+        assertThatCode(validator(environment, disabledSecurity(), disabledCollector(), VALID_TOSS)::validate)
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void recognisesLoopbackAddresses() {
+        for (String address : new String[] {"127.0.0.1", "127.1.2.3", "localhost", "::1", "[::1]", "0:0:0:0:0:0:0:1"}) {
+            assertThat(ProductionSafetyValidator.isLoopback(address)).as(address).isTrue();
+        }
+        for (String address : new String[] {"", "0.0.0.0", "::", "10.0.0.1", "127.0.0.256", "127.example.com"}) {
+            assertThat(ProductionSafetyValidator.isLoopback(address)).as(address).isFalse();
+        }
+        assertThat(ProductionSafetyValidator.isLoopback(null)).isFalse();
     }
 
     @Test

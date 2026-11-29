@@ -31,6 +31,9 @@ services:
       MARKETGUARD_ADMIN_USERNAME: ${MARKETGUARD_ADMIN_USERNAME:-}
       MARKETGUARD_ADMIN_PASSWORD: ${MARKETGUARD_ADMIN_PASSWORD:-}
       MARKETGUARD_SECURITY_ENABLED: ${MARKETGUARD_SECURITY_ENABLED:-true}
+      # The ports: entry below publishes the app on host 127.0.0.1 only. Keep this in sync with it: if you
+      # publish on another address, set this to false so login-less mode refuses to start.
+      MARKETGUARD_SECURITY_LOOPBACK_PUBLISHED: "true"
       MARKETGUARD_OPERATOR_TOKEN: ${MARKETGUARD_OPERATOR_TOKEN:-}
       MARKETGUARD_ALLOWED_ORIGINS: ${MARKETGUARD_ALLOWED_ORIGINS:-http://localhost:5050}
       COLLECTOR_ENABLED: ${COLLECTOR_ENABLED:-false}
