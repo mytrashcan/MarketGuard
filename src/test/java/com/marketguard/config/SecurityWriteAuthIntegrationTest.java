@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
         "marketguard.security.enabled=false",
-        "marketguard.security.operator-token=test-operator-token"
+        "marketguard.security.operator-token=test-operator-token-0123456789abcdef"
 })
 @AutoConfigureMockMvc
 class SecurityWriteAuthIntegrationTest {
@@ -56,13 +56,13 @@ class SecurityWriteAuthIntegrationTest {
     void acceptsTheConfiguredOperatorToken() throws Exception {
         mockMvc.perform(patch("/api/cases/1/status")
                         .with(csrf())
-                        .header(OperatorTokenFilter.HEADER_NAME, "test-operator-token")
+                        .header(OperatorTokenFilter.HEADER_NAME, "test-operator-token-0123456789abcdef")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"REVIEWING\",\"version\":0}"))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/cases/1/notes")
                         .with(csrf())
-                        .header(OperatorTokenFilter.HEADER_NAME, "test-operator-token")
+                        .header(OperatorTokenFilter.HEADER_NAME, "test-operator-token-0123456789abcdef")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"note\":\"validation\"}"))
                 .andExpect(status().isNotFound());
@@ -72,7 +72,7 @@ class SecurityWriteAuthIntegrationTest {
     void mapsUnknownStatusToBadRequestAfterAuthentication() throws Exception {
         mockMvc.perform(patch("/api/cases/1/status")
                         .with(csrf())
-                        .header(OperatorTokenFilter.HEADER_NAME, "test-operator-token")
+                        .header(OperatorTokenFilter.HEADER_NAME, "test-operator-token-0123456789abcdef")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"BOGUS\",\"version\":0}"))
                 .andExpect(status().isBadRequest())

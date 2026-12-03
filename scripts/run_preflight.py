@@ -189,6 +189,8 @@ def check_settings(settings: Settings, report: Report) -> None:
         report.check(bool(settings.value("MARKETGUARD_ADMIN_USERNAME") and settings.value("MARKETGUARD_ADMIN_PASSWORD")),
                      "operator login is configured")
     else:
+        report.check(settings.value("MARKETGUARD_ALLOW_INSECURE_PROD").lower() == "true",
+                     "security is off, so the app needs MARKETGUARD_ALLOW_INSECURE_PROD=true to start")
         report.warn("security is off: keep the port on loopback only")
     minutes = duration_minutes(settings.value("SNAPSHOT_RETENTION") or "90m")
     report.check(minutes is not None and minutes >= MINIMUM_RETENTION_MINUTES,

@@ -83,6 +83,14 @@ class SettingsTest(unittest.TestCase):
                                 preflight.Settings({**COMPLETE, "SNAPSHOT_RETENTION": too_short}, {}, None, "test"))
             self.assertTrue(report.failed)
 
+    def test_security_off_requires_the_explicit_insecure_opt_in(self):
+        insecure = {**COMPLETE, "MARKETGUARD_SECURITY_ENABLED": "false"}
+        report, _ = quietly(preflight.check_settings, preflight.Settings(insecure, {}, None, "test"))
+        self.assertTrue(report.failed)
+        opted_in = {**insecure, "MARKETGUARD_ALLOW_INSECURE_PROD": "true"}
+        report, _ = quietly(preflight.check_settings, preflight.Settings(opted_in, {}, None, "test"))
+        self.assertFalse(report.failed)
+
     def test_never_prints_setting_values(self):
         secret = "s3cr3t-value"
         settings = preflight.Settings({**COMPLETE, "TOSS_CLIENT_SECRET": secret, "TOSS_CLIENT_ID": ""}, {}, None, "t")

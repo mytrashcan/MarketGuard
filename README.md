@@ -102,7 +102,7 @@ docker compose up --build --wait
 
 Compose는 DB 비밀번호 기본값 없음, PostgreSQL 포트 비공개, 앱 포트 loopback 전용, non-root·read-only 컨테이너, readiness 통과 후 healthy 처리를 강제합니다. 전 종목 운영은 `./data`에 KRX 종목·업종 CSV를 넣고 `.env`의 `SCAN_SYMBOLS_FILE`, `OUTCOME_SECTORS_FILE`을 지정합니다([data/README.md](data/README.md)).
 
-혼자 쓰는 loopback 배포에서는 `MARKETGUARD_SECURITY_ENABLED=false`로 로그인 화면을 끌 수 있습니다. 이때도 사건 상태 변경과 메모 작성에는 `MARKETGUARD_OPERATOR_TOKEN`과 CSRF 토큰이 필요하며, 조회 API는 익명으로 열리므로 외부에 공개하면 안 됩니다. 자세한 조건은 [운영 문서](docs/operations.md)에 있습니다.
+혼자 쓰는 loopback 배포에서는 `MARKETGUARD_SECURITY_ENABLED=false`와 `MARKETGUARD_ALLOW_INSECURE_PROD=true`를 함께 설정해 로그인 화면을 끌 수 있습니다(prod 프로파일은 두 번째 값 없이 기동을 거부합니다). 운영자 토큰은 32자 이상이어야 합니다. 이때도 사건 상태 변경과 메모 작성에는 `MARKETGUARD_OPERATOR_TOKEN`과 CSRF 토큰이 필요하며, 조회 API는 익명으로 열리므로 외부에 공개하면 안 됩니다. 자세한 조건은 [운영 문서](docs/operations.md)에 있습니다.
 
 ## 엔지니어링
 
