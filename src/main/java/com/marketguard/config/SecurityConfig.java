@@ -32,6 +32,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain applicationSecurity(HttpSecurity http,
                                             MarketGuardSecurityProperties properties,
+                                            AuthFailureThrottleFilter authFailureThrottleFilter,
                                             ApiRateLimitFilter apiRateLimitFilter,
                                             OperatorTokenFilter operatorTokenFilter) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository = csrfTokenRepository(properties);
@@ -65,6 +66,9 @@ public class SecurityConfig {
                         headers.httpStrictTransportSecurity(hsts -> hsts.disable());
                     }
                 })
+                // Same-position filters keep insertion order: the failure throttle must wrap both the
+                // operator token check and HTTP Basic so that their 401s are counted.
+                .addFilterBefore(authFailureThrottleFilter, BasicAuthenticationFilter.class)
                 .addFilterBefore(operatorTokenFilter, BasicAuthenticationFilter.class)
                 .addFilterBefore(apiRateLimitFilter, BasicAuthenticationFilter.class);
 

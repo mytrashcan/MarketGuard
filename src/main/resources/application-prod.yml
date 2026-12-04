@@ -25,6 +25,8 @@ server:
 marketguard:
   security:
     enabled: ${MARKETGUARD_SECURITY_ENABLED:true}
+    # 인증을 끈 채 prod로 기동하려면 명시적으로 true. loopback 전용 1인 배포에서만 쓴다.
+    allow-disabled-in-prod: ${MARKETGUARD_ALLOW_INSECURE_PROD:false}
     username: ${MARKETGUARD_ADMIN_USERNAME:}
     password: ${MARKETGUARD_ADMIN_PASSWORD:}
     allowed-origins: ${MARKETGUARD_ALLOWED_ORIGINS:}

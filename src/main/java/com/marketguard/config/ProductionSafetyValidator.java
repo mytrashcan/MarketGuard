@@ -1,7 +1,9 @@
 package com.marketguard.config;
 
 import jakarta.annotation.PostConstruct;
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.util.regex.Pattern;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -14,6 +16,10 @@ public class ProductionSafetyValidator {
 
     private static final int MINIMUM_PASSWORD_LENGTH = 16;
     private static final Pattern OPERATOR_USERNAME = Pattern.compile("[A-Za-z0-9._@-]{3,64}");
+    private static final int MINIMUM_OPERATOR_TOKEN_LENGTH = 32;
+    /** IPv4 dotted quads or IPv6 literals only, so the loopback check never triggers a DNS lookup. */
+    private static final Pattern IP_LITERAL = Pattern.compile("[0-9.]+|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*");
+    static final String ALLOW_DISABLED_IN_PROD = "marketguard.security.allow-disabled-in-prod";
 
     private final Environment environment;
     private final MarketGuardSecurityProperties security;
@@ -52,9 +58,61 @@ public class ProductionSafetyValidator {
             validateOrigins();
         }
 
+        validateOperatorToken(security.operatorToken());
+        validateH2ConsoleExposure();
+
         if (environment.acceptsProfiles(Profiles.of("prod"))) {
             requireHttps(toss.baseUrl(), "Toss market-data base URL");
             requireHttps(toss.authUrl(), "Toss authentication URL");
+            if (!security.enabled()
+                    && !environment.getProperty(ALLOW_DISABLED_IN_PROD, Boolean.class, false)) {
+                throw new IllegalStateException("Authentication must stay enabled in the prod profile; set "
+                        + "MARKETGUARD_ALLOW_INSECURE_PROD=true only for a loopback-only single-user deployment");
+            }
+        }
+    }
+
+    private static void validateOperatorToken(String token) {
+        if (!StringUtils.hasText(token)) {
+            return;
+        }
+        if (token.length() < MINIMUM_OPERATOR_TOKEN_LENGTH) {
+            throw new IllegalStateException("The operator token must contain at least 32 characters");
+        }
+        if (token.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalStateException("The operator token must not contain control characters");
+        }
+    }
+
+    /** The H2 console executes arbitrary SQL (and Java via CREATE ALIAS), so it must never leave loopback. */
+    private void validateH2ConsoleExposure() {
+        if (!environment.getProperty("spring.h2.console.enabled", Boolean.class, false)) {
+            return;
+        }
+        if (!isLoopback(environment.getProperty("server.address"))) {
+            throw new IllegalStateException(
+                    "The H2 console may only be enabled when server.address is a loopback address");
+        }
+    }
+
+    static boolean isLoopback(String address) {
+        if (!StringUtils.hasText(address)) {
+            return false;
+        }
+        String host = address.trim();
+        if (host.startsWith("[") && host.endsWith("]")) {
+            host = host.substring(1, host.length() - 1);
+        }
+        if (host.equalsIgnoreCase("localhost")) {
+            return true;
+        }
+        if (!IP_LITERAL.matcher(host).matches()) {
+            return false;
+        }
+        try {
+            return InetAddress.getByName(host).isLoopbackAddress();
+        } catch (UnknownHostException exception) {
+            return false;
         }
     }
 
