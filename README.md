@@ -1,8 +1,6 @@
-<div align="center">
-
 # MarketGuard
 
-**공개 시세만으로 한국 주식시장의 이상 징후를 잡고, 그 신호가 정말 맞는지까지 검증하는 감시 시스템**
+**한국 주식시장의 이상 신호를 탐지하고, 신호 이후의 가격 움직임을 시장과 비교하는 Java 백엔드 프로젝트입니다.**
 
 [![CI](https://github.com/mytrashcan/MarketGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/mytrashcan/MarketGuard/actions/workflows/ci.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-3a75b0)
@@ -10,14 +8,20 @@
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
 ![Read only](https://img.shields.io/badge/market%20data-read%20only-555)
 
-[검증 현황](#검증-현황) · [작동 방식](#작동-방식) · [빠른 시작](#빠른-시작) · [분석 계획](docs/analysis-plan.md) · [API](docs/api.md) · [운영](docs/operations.md)
+[데모](#사건-리플레이) · [검증 현황](#검증-현황) · [작동 방식](#작동-방식) · [빠른 시작](#빠른-시작) · [분석 계획](docs/analysis-plan.md) · [API](docs/api.md) · [운영](docs/operations.md)
 
-</div>
+## 사건 리플레이
+
+**종목이 1.50% 올랐는데 상승 신호가 빗나갈 수 있을까요?** 데모에서 **누리시스템 → 30분 후**를 선택해 보세요. 같은 시간 시장 중앙값이 2.25% 올랐으므로 시장 대비 변동은 −0.75%p입니다. 한빛모빌리티를 선택하면 가격과 거래량 신호가 합쳐져 검토 우선순위가 95점이 되는 과정도 확인할 수 있습니다.
+
+![합성 사건 리플레이에서 한빛모빌리티의 30분 가격 경로와 규칙별 점수를 비교하는 화면](docs/replay.png)
+
+**바로 실행** · GitHub에서 **Code → Download ZIP**으로 내려받아 압축을 풀고 [src/main/resources/static/replay/index.html](src/main/resources/static/replay/index.html)을 브라우저로 여세요. 앱 실행 중에는 개요의 **합성 사건 체험**으로 들어갈 수 있습니다.
+
+데모는 서버나 API 키 없이 가상 종목 3개의 합성 시세를 읽습니다. [가격·거래량 규칙 3개](docs/detection-rules.md)와 [기본 점수](docs/composite-score.md)를 JavaScript로 재현하며 운영 설정이나 실측 통계에 연결되지 않습니다.
 
 > [!NOTE]
-> 토스증권 Open API의 **공개 시장 데이터만 읽습니다.** 주문·계좌 조회·이체 기능은 없으며, 탐지 결과는 투자 조언이나 규제기관 수준의 시장감시 판정이 아닙니다.
-
-대부분의 이상 탐지 도구는 알림을 띄우는 데서 끝납니다. MarketGuard는 신호마다 근거를 남기고, 사건으로 묶어 검토하게 하고, **신호 뒤 실제 가격이 어떻게 움직였는지를 영구 기록해 규칙이 우연보다 나은지 통계로 판정**합니다. 판정 기준은 데이터를 보기 전에 [분석 계획](docs/analysis-plan.md)으로 고정했습니다.
+> 운영 앱은 토스증권 Open API의 공개 시장 데이터만 읽습니다. 주문·계좌 조회·이체 기능은 없으며, 탐지 결과는 투자 조언이나 규제기관 수준의 시장감시 판정이 아닙니다.
 
 ## 검증 현황
 

@@ -1,0 +1,65 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f3f6fb; color:#142943; font:15px/1.5 "Malgun Gothic",sans-serif; letter-spacing:-.035em; word-break:keep-all }
+.wrap { width:min(1100px,93%); margin:auto }
+header { background:#10233e; color:white }
+header .wrap,.row,nav,#times,#metrics,nav button { display:flex; align-items:center; gap:12px }
+header .wrap { height:64px; font:21px Arial,sans-serif }
+header span,#score span { padding:5px 11px; border-radius:6px; font:bold 13px "Malgun Gothic",sans-serif }
+header span { margin-left:auto; background:#153f50; color:#73ecd8 }
+h1,h2,p { margin:0 }
+h1 { font-size:29px; margin:26px 0 3px }
+h2 { font-size:19px }
+p,small,footer,#metrics { color:#52657e }
+small { display:block; font-size:13px; font-weight:400; margin-top:2px }
+nav { margin:20px 0 16px }
+button,section { border:1px solid #d9e2ee; background:white; border-radius:14px }
+button { font:inherit; color:inherit; font-weight:bold; cursor:pointer; flex:1; letter-spacing:inherit }
+button:hover { border-color:#2860ce }
+button:focus-visible { outline:3px solid #993e09; outline-offset:2px }
+nav button { padding:14px 20px; text-align:left; font-size:16px }
+nav span { color:#536680; background:#edf1f7; font:700 15px Arial; padding:11px; border-radius:10px }
+nav [aria-pressed=true] { background:#edf4ff; border-color:#2563da; box-shadow:inset 0 0 0 1px #2563da }
+nav [aria-pressed=true] span,#times [aria-pressed=true] { background:#2059c8; color:white }
+.grid { display:grid; grid-template-columns:1.85fr 1fr; gap:16px }
+section { padding:23px 26px }
+.row { justify-content:space-between }
+#metrics { margin:22px 0 8px; font-size:13px }
+#metrics div { flex:1 }
+#metrics b { display:block; font:bold 25px/1.55 Arial; color:#172d48 }
+#metrics div:first-child b { color:#2059c8 }
+#metrics div:nth-child(2) b { color:#047466 }
+#plot svg { display:block; width:100%; margin-bottom:12px }
+polyline { fill:none; stroke-width:3; stroke-linejoin:round }
+circle { stroke:white; stroke-width:2 }
+text { fill:#55667b; font-size:14px }
+#times { background:#eef2f8; padding:4px; border-radius:10px; gap:3px }
+#times button { background:transparent; border:0; padding:8px 0; border-radius:7px; font-size:14px }
+#times button:hover { text-decoration:underline }
+#score { margin:12px 0 14px; color:#52657e }
+#score strong { font:bold 38px Arial; color:#142943 }
+#score span { vertical-align:5px; margin-left:8px; color:#164eaf; background:#e7f0ff }
+#score p { margin-top:6px; font-size:14px; line-height:1.75 }
+#rules .row { padding:12px 0; border-top:1px solid #e3e9f0; font-weight:bold }
+#rules .row:last-child { padding-bottom:0 }
+#rules b { color:#2059c8 }
+.result { margin-top:16px; background:#e6f6f3; border-color:#b7e3da; color:#075e55; padding-block:18px }
+.result p { margin-top:5px; color:#255855 }
+footer { padding:17px 0 28px; font-size:13px }
+@media(max-width:890px) {
+  .grid { grid-template-columns:1fr }
+  section { padding:18px }
+  nav button { padding:12px }
+  nav span { display:none }
+}
+@media(max-width:610px) {
+  header .wrap { font-size:17px; gap:6px }
+  header span { font-size:11px }
+  nav { gap:5px }
+  nav button { font-size:13px; text-align:center; justify-content:center; padding:10px 0 }
+  nav small,#metrics,.row>small { font-size:11px }
+  #metrics b { font-size:clamp(15px,4.6vw,22px) }
+  h2 { font-size:16px }
+  #times button { font-size:12px }
+  text { font-size:18px }
+  #plot svg { overflow:visible }
+}
