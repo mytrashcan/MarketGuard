@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사건 리플레이 · MarketGuard</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="model.js"></script>
+  <script defer src="replay.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
+    <path d="M15 2 28 7V15Q28 24 15 30Q2 24 2 15V7Z" fill="#56e4cf"/>
+    <path d="M5 16H10L13 10L17 21L20 15H25" fill="none" stroke="#10233c" stroke-width="2.4"/>
+  </svg>
+  <strong>MarketGuard</strong><span>합성 데이터 데모</span>
+</div></header>
+<main class="wrap">
+  <h1>사건 리플레이</h1>
+  <p>사건을 선택하고 탐지 이후 종목의 움직임을 시장과 비교해 보세요.</p>
+  <nav aria-label="시연 사건" id="cases"></nav>
+  <div class="grid">
+    <section>
+      <div class="row"><h2 id="stock"></h2><small>탐지 시점 대비</small></div>
+      <div id="metrics"></div>
+      <div id="plot"></div>
+      <div id="times" role="group" aria-label="측정 시점"></div>
+    </section>
+    <section>
+      <div class="row"><h2>검토 우선순위</h2><small>탐지 당시</small></div>
+      <div id="score"></div>
+      <div id="rules"></div>
+    </section>
+  </div>
+  <section class="result" role="status"><h2 id="verdict"></h2><p id="reason"></p></section>
+  <footer>가상 종목과 합성 시세를 사용합니다. 관심도 점수는 검토 순서에만 쓰이며 신호의 적중 확률을 뜻하지 않습니다.</footer>
+</main>
+</body>
+</html>
