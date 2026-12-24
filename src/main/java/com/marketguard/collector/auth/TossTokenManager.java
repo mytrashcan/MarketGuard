@@ -31,8 +31,13 @@ public class TossTokenManager {
     private final TossTokenClient tokenClient;
     private final Clock clock;
 
-    private volatile String cachedToken;
-    private volatile Instant expiresAt = Instant.EPOCH;
+    private record CachedToken(String value, Instant expiresAt) {
+        boolean isValidAt(Instant now) {
+            return now.isBefore(expiresAt);
+        }
+    }
+
+    private volatile CachedToken cached;
     /** 다음 발급 시도가 허용되는 시각. 아래 세 필드는 this 잠금 안에서만 바꾼다. */
     private Instant nextAttemptAt = Instant.EPOCH;
     private int consecutiveFailures;
@@ -44,18 +49,20 @@ public class TossTokenManager {
     }
 
     public String getAccessToken() {
-        if (isValid()) {
-            return cachedToken;
+        CachedToken current = cached;
+        if (current != null && current.isValidAt(clock.instant())) {
+            return current.value();
         }
         synchronized (this) {
-            if (isValid()) {                 // 다른 스레드가 이미 갱신했는지 재확인
-                return cachedToken;
+            current = cached;
+            if (current != null && current.isValidAt(clock.instant())) { // 다른 스레드가 이미 갱신했는지 재확인
+                return current.value();
             }
             if (clock.instant().isBefore(nextAttemptAt)) {
                 throw new TossTokenUnavailableException(nextAttemptAt);
             }
             try {
-                refresh();
+                current = refresh();
             } catch (RuntimeException exception) {
                 consecutiveFailures++;
                 Duration wait = backoff(consecutiveFailures, exception);
@@ -67,7 +74,7 @@ public class TossTokenManager {
             }
             consecutiveFailures = 0;
             nextAttemptAt = Instant.EPOCH;
-            return cachedToken;
+            return current.value();
         }
     }
 
@@ -80,7 +87,8 @@ public class TossTokenManager {
             return;
         }
         synchronized (this) {
-            if (!failedToken.equals(cachedToken)) {
+            CachedToken current = cached;
+            if (current == null || !failedToken.equals(current.value())) {
                 return;
             }
             Instant now = clock.instant();
@@ -88,8 +96,7 @@ public class TossTokenManager {
                 return;
             }
             lastInvalidatedAt = now;
-            cachedToken = null;
-            expiresAt = Instant.EPOCH;
+            cached = null;
             log.warn("토스 액세스 토큰이 401 응답으로 무효화되었습니다. 다음 요청에서 재발급합니다.");
         }
     }
@@ -113,11 +120,7 @@ public class TossTokenManager {
                 : failure.getClass().getSimpleName();
     }
 
-    private boolean isValid() {
-        return cachedToken != null && clock.instant().isBefore(expiresAt);
-    }
-
-    private void refresh() {
+    private CachedToken refresh() {
         TokenResponse response = tokenClient.issue();
         if (response == null || response.accessToken() == null || response.accessToken().isBlank()) {
             throw new IllegalStateException("토스 토큰 응답이 비어 있습니다.");
@@ -135,8 +138,9 @@ public class TossTokenManager {
         } catch (RuntimeException exception) {
             throw new IllegalStateException("토스 토큰 유효기간이 올바르지 않습니다.", exception);
         }
-        this.cachedToken = response.accessToken();
-        this.expiresAt = refreshedExpiresAt;
-        log.info("토스 액세스 토큰 갱신 완료 (만료 예정: {})", expiresAt);
+        CachedToken refreshed = new CachedToken(response.accessToken(), refreshedExpiresAt);
+        this.cached = refreshed;
+        log.info("토스 액세스 토큰 갱신 완료 (만료 예정: {})", refreshedExpiresAt);
+        return refreshed;
     }
 }

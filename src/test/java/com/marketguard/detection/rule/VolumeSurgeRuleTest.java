@@ -58,8 +58,9 @@ class VolumeSurgeRuleTest {
     void rejectsStaleOrFutureCandle() {
         BigDecimal p = new BigDecimal("70000");
         Candle stale = new Candle(EVALUATED_AT.minusSeconds(301), p, p, p, p, 1_000);
+        Candle olderThanStale = new Candle(stale.timestamp().minusSeconds(60), p, p, p, p, 100);
         Candle future = new Candle(EVALUATED_AT.plusSeconds(1), p, p, p, p, 1_000);
-        assertThat(rule.evaluate(ctx(List.of(candle(0, 100), stale)))).isEmpty();
+        assertThat(rule.evaluate(ctx(List.of(olderThanStale, stale)))).isEmpty();
         assertThat(rule.evaluate(ctx(List.of(candle(0, 100), future)))).isEmpty();
     }
 }

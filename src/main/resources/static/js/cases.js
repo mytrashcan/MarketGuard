@@ -154,7 +154,7 @@ export function stepCase(offset) {
  * userOpened: 사용자가 사건을 연 경우에만 제목으로 포커스를 옮기고 알린다.
  * 새로고침·실시간 갱신으로 다시 그릴 때는 포커스를 빼앗지 않는다.
  */
-export async function openCase(id, { userOpened = false } = {}) {
+export async function openCase(id, { userOpened = false, preserveEdits = false } = {}) {
     const request = ++state.detailRequest;
     if (userOpened) state.focusCaseIdPending = id;
     state.selectedId = id;
@@ -166,6 +166,10 @@ export async function openCase(id, { userOpened = false } = {}) {
     try {
         const detail = await api.caseDetail(id);
         if (request !== state.detailRequest) return;
+        if (preserveEdits && state.detail?.id === detail.id && hasUnsavedDetailEdits()) {
+            toast("열린 사건에 새 신호가 도착했습니다.", { body: "작성 중인 내용을 저장한 뒤 새로고침하세요." });
+            return;
+        }
         state.detail = detail;
         renderDetail(detail);
         if (state.focusCaseIdPending === detail.id) {
@@ -212,7 +216,7 @@ export function refreshOpenCase(stockCode) {
         toast("열린 사건에 새 신호가 도착했습니다.", { body: "작성 중인 내용을 저장한 뒤 새로고침하세요." });
         return;
     }
-    openCase(state.selectedId);
+    openCase(state.selectedId, { preserveEdits: true });
 }
 
 function crumb(id) {
