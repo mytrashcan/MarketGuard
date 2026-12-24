@@ -1,5 +1,8 @@
-# 빌드 산출물·캐시
-build/
+# 빌드 산출물·캐시 (CI의 prebuilt 타깃이 이미 만든 JAR을 재사용할 수 있게 marketguard.jar만 예외)
+build/*
+!build/libs
+build/libs/*
+!build/libs/marketguard.jar
 .gradle/
 .git/
 .idea/

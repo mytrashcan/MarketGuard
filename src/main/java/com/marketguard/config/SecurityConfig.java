@@ -1,6 +1,7 @@
 package com.marketguard.config;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,9 +33,10 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain applicationSecurity(HttpSecurity http,
                                             MarketGuardSecurityProperties properties,
-                                            AuthFailureThrottleFilter authFailureThrottleFilter,
-                                            ApiRateLimitFilter apiRateLimitFilter,
-                                            OperatorTokenFilter operatorTokenFilter) throws Exception {
+                                            Clock clock) throws Exception {
+        AuthFailureThrottleFilter authFailureThrottleFilter = new AuthFailureThrottleFilter(properties, clock);
+        OperatorTokenFilter operatorTokenFilter = new OperatorTokenFilter(properties);
+        ApiRateLimitFilter apiRateLimitFilter = new ApiRateLimitFilter(properties, clock);
         CookieCsrfTokenRepository csrfTokenRepository = csrfTokenRepository(properties);
 
         http.csrf(csrf -> {

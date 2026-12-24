@@ -6,7 +6,9 @@ import java.net.http.HttpClient;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -25,8 +27,13 @@ public class RestClientConfig {
                 .baseUrl(props.baseUrl())
                 .requestInterceptor(new TossHttpMetricsInterceptor(meterRegistry, "market"))
                 .requestInterceptor((request, body, execution) -> {
-                    request.getHeaders().setBearerAuth(tokenManager.getAccessToken());
-                    return execution.execute(request, body);
+                    String token = tokenManager.getAccessToken();
+                    request.getHeaders().setBearerAuth(token);
+                    ClientHttpResponse response = execution.execute(request, body);
+                    if (response.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                        tokenManager.invalidateIfMatches(token);
+                    }
+                    return response;
                 })
                 .build();
     }

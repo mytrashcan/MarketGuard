@@ -42,9 +42,11 @@ export function initCases({ onNavigate }) {
     $("filterSeverity").addEventListener("change", event => setFilters({ severity: event.target.value }));
     $("filterSort").addEventListener("change", event => setFilters({ sort: event.target.value }));
     $("filterStock").addEventListener("input", event => {
-        const value = event.target.value.replace(/\D/g, "").slice(0, 6);
+        const value = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 6);
         event.target.value = value;
-        if (value.length === 0 || value.length === 6) setFilters({ stockCode: value });
+        if (value.length === 0 || /^\d{6}$/.test(value) || MARKET_SYMBOLS.has(value)) {
+            setFilters({ stockCode: value });
+        }
     });
     $("casePrev").addEventListener("click", () => { if (state.page > 0) { state.page--; loadCases({ announceResult: true }); } });
     $("caseNext").addEventListener("click", () => { state.page++; loadCases({ announceResult: true }); });
@@ -192,6 +194,26 @@ export function closeCaseDetail() {
 }
 
 export const selectedCaseId = () => state.selectedId;
+
+function hasUnsavedDetailEdits() {
+    return Boolean(
+        $("caseNote")?.value.trim()
+        || $("reviewStatus")?.value
+        || $("reviewReason")?.value
+        || $("reviewDetail")?.value.trim()
+    );
+}
+
+/** 실시간 신호가 들어왔을 때 현재 열린 같은 종목 사건만 갱신하되, 작성 중인 입력은 덮어쓰지 않는다. */
+export function refreshOpenCase(stockCode) {
+    if (!state.selectedId) return;
+    if (stockCode && state.detail?.stockCode && state.detail.stockCode !== stockCode) return;
+    if (hasUnsavedDetailEdits()) {
+        toast("열린 사건에 새 신호가 도착했습니다.", { body: "작성 중인 내용을 저장한 뒤 새로고침하세요." });
+        return;
+    }
+    openCase(state.selectedId);
+}
 
 function crumb(id) {
     return `<nav class="crumb" aria-label="위치"><button type="button" data-back>사건</button><span>/</span><span>#${Number(id)}</span></nav>`;

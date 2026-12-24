@@ -3,7 +3,7 @@ import { fmtTime, ruleLabel } from "./format.js";
 import { initTheme, toast } from "./ui.js";
 import { renderHelp } from "./help.js";
 import { focusSearch, initMarket, refreshMarket } from "./market.js";
-import { closeCaseDetail, initCases, loadCases, openCase, selectedCaseId, setFilters, stepCase } from "./cases.js";
+import { closeCaseDetail, initCases, loadCases, openCase, refreshOpenCase, selectedCaseId, setFilters, stepCase } from "./cases.js";
 import { pushSignal, refreshNewCaseBadge, refreshOverview } from "./overview.js";
 import { initInsights, refreshInsights } from "./insights.js";
 
@@ -120,7 +120,7 @@ function setConnected(on, text) {
 function onAnomaly(notification) {
     pushSignal(notification);
     refreshNewCaseBadge();
-    const stockCode = /^\d{6}$/.test(notification.stockCode) ? notification.stockCode : "";
+    const stockCode = /^(\d{6}|KOSPI|KOSDAQ)$/.test(notification.stockCode) ? notification.stockCode : "";
     toast(`${ruleLabel(notification.ruleType)} · ${notification.stockName || notification.stockCode}`, {
         body: notification.message,
         action: { label: "보기", onClick: () => { setFilters({ status: "OPEN", stockCode }); navigate("cases"); } }
@@ -128,7 +128,7 @@ function onAnomaly(notification) {
     if (currentView === "overview") refreshOverview();
     if (currentView === "cases") {
         loadCases();
-        if (selectedCaseId()) openCase(selectedCaseId());
+        refreshOpenCase(stockCode);
     }
 }
 

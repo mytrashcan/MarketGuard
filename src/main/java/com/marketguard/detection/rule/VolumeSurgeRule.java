@@ -22,7 +22,7 @@ import java.util.Optional;
  */
 public class VolumeSurgeRule implements DetectionRule {
 
-    private static final long STALE_MINUTES = 5;
+    private static final Duration MAX_CANDLE_AGE = Duration.ofMinutes(5);
 
     private final BigDecimal multiplier;
     private final int lookback;
@@ -53,9 +53,11 @@ public class VolumeSurgeRule implements DetectionRule {
                 .sorted(Comparator.comparing(Candle::timestamp))
                 .toList();
         Candle latest = sorted.get(sorted.size() - 1);
-        if (latest.timestamp() != null
-                && Duration.between(latest.timestamp(), context.evaluationTime()).toMinutes() > STALE_MINUTES) {
-            return Optional.empty();   // 최근 봉이 오래됨(장 마감/공휴일 등) → 스테일 오탐 방지
+        if (latest.timestamp() != null) {
+            Duration age = Duration.between(latest.timestamp(), context.evaluationTime());
+            if (age.isNegative() || age.compareTo(MAX_CANDLE_AGE) > 0) {
+                return Optional.empty();   // 최근 봉이 오래되었거나 미래 시각임 → 스테일 오탐 방지
+            }
         }
         List<Candle> previous = sorted.subList(0, sorted.size() - 1);
 

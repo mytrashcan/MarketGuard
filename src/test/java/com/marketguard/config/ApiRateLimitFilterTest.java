@@ -37,17 +37,38 @@ class ApiRateLimitFilterTest {
         ApiRateLimitFilter filter = new ApiRateLimitFilter(properties,
                 Clock.fixed(Instant.parse("2026-07-15T00:00:30Z"), ZoneOffset.UTC));
 
-        // One trusted proxy: client is the last X-Forwarded-For entry, so 203.0.113.7 hits the limit.
-        assertThat(invoke(filter, "10.0.0.1",
-                "203.0.113.7, 10.0.0.1").getStatus()).isEqualTo(200);
-        assertThat(invoke(filter, "10.0.0.1",
-                "203.0.113.7, 10.0.0.1").getStatus()).isEqualTo(200);
-        assertThat(invoke(filter, "10.0.0.1",
-                "203.0.113.7, 10.0.0.1").getStatus()).isEqualTo(429);
+        // One trusted proxy appends the connecting client IP; its own IP is remoteAddr.
+        assertThat(invoke(filter, "10.0.0.1", "203.0.113.7").getStatus()).isEqualTo(200);
+        assertThat(invoke(filter, "10.0.0.1", "198.51.100.1, 203.0.113.7").getStatus()).isEqualTo(200);
+        // Rotating a spoofed left-side entry must still hit 203.0.113.7's bucket.
+        assertThat(invoke(filter, "10.0.0.1", "198.51.100.2, 203.0.113.7").getStatus()).isEqualTo(429);
 
         // A different forwarded client behind the same proxy is tracked separately.
-        assertThat(invoke(filter, "10.0.0.1",
-                "203.0.113.9, 10.0.0.1").getStatus()).isEqualTo(200);
+        assertThat(invoke(filter, "10.0.0.1", "203.0.113.9").getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void combinesMultipleForwardedForHeadersInOrder() throws Exception {
+        MarketGuardSecurityProperties properties =
+                new MarketGuardSecurityProperties(true, "operator", "a-secure-password", "", List.of(), 1, 2);
+        ApiRateLimitFilter filter = new ApiRateLimitFilter(properties,
+                Clock.fixed(Instant.parse("2026-07-15T00:00:30Z"), ZoneOffset.UTC));
+
+        MockHttpServletRequest first = new MockHttpServletRequest("GET", "/api/anomalies");
+        first.setRemoteAddr("10.0.0.1");
+        first.addHeader("X-Forwarded-For", "198.51.100.1");
+        first.addHeader("X-Forwarded-For", "203.0.113.7, 10.0.0.2");
+        MockHttpServletResponse firstResponse = new MockHttpServletResponse();
+        filter.doFilter(first, firstResponse, new MockFilterChain());
+        assertThat(firstResponse.getStatus()).isEqualTo(200);
+
+        MockHttpServletRequest second = new MockHttpServletRequest("GET", "/api/anomalies");
+        second.setRemoteAddr("10.0.0.1");
+        second.addHeader("X-Forwarded-For", "198.51.100.99");
+        second.addHeader("X-Forwarded-For", "203.0.113.7, 10.0.0.2");
+        MockHttpServletResponse secondResponse = new MockHttpServletResponse();
+        filter.doFilter(second, secondResponse, new MockFilterChain());
+        assertThat(secondResponse.getStatus()).isEqualTo(429);
     }
 
     @Test

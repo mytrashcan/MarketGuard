@@ -11,6 +11,7 @@ const state = {
     selectedCode: null,
     interval: "1d",
     request: 0,
+    chartRequest: 0,
     chart: null,
     chartCode: null
 };
@@ -139,6 +140,7 @@ function renderQuote() {
 
 async function loadChart(code) {
     if (!code || state.chartCode === code) return;
+    const request = ++state.chartRequest;
     state.chartCode = code;
     const note = $("quoteChartNote");
     note.hidden = true;
@@ -150,12 +152,13 @@ async function loadChart(code) {
     if (!state.chart) state.chart = createCandleChart($("quoteChart"), { timeVisible: state.interval === "1m" });
     try {
         const candles = await api.candles(code, state.interval, 120);
-        if (state.chartCode !== code) return;
+        if (request !== state.chartRequest || state.chartCode !== code) return;
         if (state.chart.setCandles(candles, state.interval).length === 0) {
             note.textContent = state.interval === "1m" ? "장중에만 1분봉이 있습니다." : "일봉 데이터가 없습니다.";
             note.hidden = false;
         }
     } catch (error) {
+        if (request !== state.chartRequest) return;
         note.textContent = `차트를 불러오지 못했습니다. ${error.message}`;
         note.hidden = false;
         state.chartCode = null;

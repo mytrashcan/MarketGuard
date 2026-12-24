@@ -60,7 +60,7 @@ jobs:
           python3 -m unittest discover --start-directory scripts --pattern 'test_*.py'
 
       - name: Build hardened image
-        run: docker build --tag marketguard:ci .
+        run: docker build --target prebuilt --tag marketguard:ci .
 
       - name: Scan image for critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -73,4 +73,6 @@ jobs:
           severity: CRITICAL
 
       - name: Compose smoke test
+        env:
+          MARKETGUARD_IMAGE: marketguard:ci
         run: ./scripts/compose-smoke.sh

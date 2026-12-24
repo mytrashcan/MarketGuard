@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -17,10 +18,16 @@ import java.util.Map;
  */
 final class SnapshotWindows {
 
+    /**
+     * 한 측정 작업에서 메모리에 유지할 최대 분(minute) 버킷 수.
+     * 전 종목 스냅샷(~2,500종목)이 수십 분에 걸쳐 몰려도 힙을 무한정 늘리지 않도록 LRU로 비운다.
+     */
+    static final int MAX_CACHED_MINUTES = 8;
+
     private final PriceSnapshotRepository repository;
     private final Duration matchWindow;
-    private final Map<Instant, List<SnapshotPrice>> beforeRows = new HashMap<>();
-    private final Map<Instant, List<SnapshotPrice>> afterRows = new HashMap<>();
+    private final Map<Instant, List<SnapshotPrice>> beforeRows = new LruMap<>(MAX_CACHED_MINUTES);
+    private final Map<Instant, List<SnapshotPrice>> afterRows = new LruMap<>(MAX_CACHED_MINUTES);
 
     SnapshotWindows(PriceSnapshotRepository repository, Duration matchWindow) {
         this.repository = repository;
@@ -61,5 +68,21 @@ final class SnapshotWindows {
         Map<String, BigDecimal> result = new HashMap<>();
         chosen.forEach((code, price) -> result.put(code, price.price()));
         return result;
+    }
+
+    private static final class LruMap<K, V> extends LinkedHashMap<K, V> {
+
+        private static final long serialVersionUID = 1L;
+        private final int maxEntries;
+
+        private LruMap(int maxEntries) {
+            super(16, 0.75f, true);
+            this.maxEntries = maxEntries;
+        }
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+            return size() > maxEntries;
+        }
     }
 }

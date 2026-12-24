@@ -14,11 +14,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Authenticates operator writes with a configured out-of-band token. */
-@Component
 public class OperatorTokenFilter extends OncePerRequestFilter {
 
     static final String HEADER_NAME = "X-Operator-Token";

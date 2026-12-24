@@ -25,15 +25,18 @@ public class TossTokenManager {
     static final Duration MAX_BACKOFF = Duration.ofMinutes(10);
     /** Toss가 요청한 대기의 상한. 터무니없이 큰 Retry-After가 시각 계산을 넘치게 하거나 수집을 며칠씩 멈추지 않도록. */
     static final Duration MAX_REQUESTED_WAIT = Duration.ofHours(24);
+    /** 지속적인 401 응답으로 토큰 재발급 루프가 돌지 않도록 무효화 간 최소 간격을 둔다. */
+    static final Duration INVALIDATE_COOLDOWN = Duration.ofSeconds(10);
 
     private final TossTokenClient tokenClient;
     private final Clock clock;
 
     private volatile String cachedToken;
     private volatile Instant expiresAt = Instant.EPOCH;
-    /** 다음 발급 시도가 허용되는 시각. 아래 두 필드는 this 잠금 안에서만 바꾼다. */
+    /** 다음 발급 시도가 허용되는 시각. 아래 세 필드는 this 잠금 안에서만 바꾼다. */
     private Instant nextAttemptAt = Instant.EPOCH;
     private int consecutiveFailures;
+    private Instant lastInvalidatedAt = Instant.EPOCH;
 
     public TossTokenManager(TossTokenClient tokenClient, Clock clock) {
         this.tokenClient = tokenClient;
@@ -65,6 +68,29 @@ public class TossTokenManager {
             consecutiveFailures = 0;
             nextAttemptAt = Instant.EPOCH;
             return cachedToken;
+        }
+    }
+
+    /**
+     * 시장데이터 호출이 401을 돌려줬을 때, 실패한 토큰이 현재 캐시된 토큰과 같으면 즉시 비워 다음 요청에서 재발급하게 한다.
+     * 이미 다른 스레드가 새 토큰으로 교체했거나 직전에 무효화한 경우에는 무시한다.
+     */
+    public void invalidateIfMatches(String failedToken) {
+        if (failedToken == null || failedToken.isBlank()) {
+            return;
+        }
+        synchronized (this) {
+            if (!failedToken.equals(cachedToken)) {
+                return;
+            }
+            Instant now = clock.instant();
+            if (now.isBefore(lastInvalidatedAt.plus(INVALIDATE_COOLDOWN))) {
+                return;
+            }
+            lastInvalidatedAt = now;
+            cachedToken = null;
+            expiresAt = Instant.EPOCH;
+            log.warn("토스 액세스 토큰이 401 응답으로 무효화되었습니다. 다음 요청에서 재발급합니다.");
         }
     }
 
