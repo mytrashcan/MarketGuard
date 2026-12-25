@@ -38,10 +38,11 @@ public class TossTokenManager {
     }
 
     private volatile CachedToken cached;
-    /** 다음 발급 시도가 허용되는 시각. 아래 세 필드는 this 잠금 안에서만 바꾼다. */
+    /** 다음 발급 시도가 허용되는 시각. 아래 네 필드는 this 잠금 안에서만 바꾼다. */
     private Instant nextAttemptAt = Instant.EPOCH;
     private int consecutiveFailures;
     private Instant lastInvalidatedAt = Instant.EPOCH;
+    private String lastInvalidatedToken;
 
     public TossTokenManager(TossTokenClient tokenClient, Clock clock) {
         this.tokenClient = tokenClient;
@@ -92,9 +93,12 @@ public class TossTokenManager {
                 return;
             }
             Instant now = clock.instant();
-            if (now.isBefore(lastInvalidatedAt.plus(INVALIDATE_COOLDOWN))) {
+            // 쿨다운은 같은 토큰 값이 다시 발급된 경우에만 적용한다. 새로 발급된 다른 토큰은 즉시 무효화한다.
+            if (failedToken.equals(lastInvalidatedToken)
+                    && now.isBefore(lastInvalidatedAt.plus(INVALIDATE_COOLDOWN))) {
                 return;
             }
+            lastInvalidatedToken = failedToken;
             lastInvalidatedAt = now;
             cached = null;
             log.warn("토스 액세스 토큰이 401 응답으로 무효화되었습니다. 다음 요청에서 재발급합니다.");

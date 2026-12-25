@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ class SecurityDisabledIntegrationTest {
         mockMvc.perform(get("/api/cases"))
                 .andExpect(status().isOk());
 
+        // CSRF가 없으면 인증 여부와 무관하게 403, 인증만 없으면 401이다.
         mockMvc.perform(patch("/api/cases/1/status")
                         .contentType("application/json")
                         .content("{\"status\":\"REVIEWING\",\"version\":0}"))
@@ -34,7 +36,9 @@ class SecurityDisabledIntegrationTest {
                         .with(csrf())
                         .contentType("application/json")
                         .content("{\"status\":\"REVIEWING\",\"version\":0}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(header().doesNotExist("WWW-Authenticate"));
     }
 
     @Test

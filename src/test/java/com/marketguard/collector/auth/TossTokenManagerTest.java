@@ -217,7 +217,7 @@ class TossTokenManagerTest {
     }
 
     @Test
-    void invalidatesMatchingTokenOnUnauthorizedAndThrottlesImmediateRepeatedInvalidation() {
+    void invalidatesANewlyIssuedTokenImmediatelyEvenWithinTheCooldown() {
         TossTokenClient client = mock(TossTokenClient.class);
         when(client.issue())
                 .thenReturn(new TokenResponse("token-1", "Bearer", 3600))
@@ -233,13 +233,34 @@ class TossTokenManagerTest {
         manager.invalidateIfMatches("token-1");
         assertThat(manager.getAccessToken()).isEqualTo("token-2");
 
-        // Cooldown prevents a rapid 401 storm from re-issuing immediately.
-        manager.invalidateIfMatches("token-2");
-        assertThat(manager.getAccessToken()).isEqualTo("token-2");
-
-        clock.advance(TossTokenManager.INVALIDATE_COOLDOWN);
+        // 다른 토큰이 방금 발급됐다면 쿨다운 안에서도 즉시 무효화해야 한다.
         manager.invalidateIfMatches("token-2");
         assertThat(manager.getAccessToken()).isEqualTo("token-3");
+        verify(client, times(3)).issue();
+    }
+
+    @Test
+    void throttlesRepeatedInvalidationWhenTheSameTokenIsReissued() {
+        TossTokenClient client = mock(TossTokenClient.class);
+        when(client.issue())
+                .thenReturn(new TokenResponse("token-a", "Bearer", 3600))
+                .thenReturn(new TokenResponse("token-a", "Bearer", 3600))
+                .thenReturn(new TokenResponse("token-b", "Bearer", 3600));
+        MovableClock clock = new MovableClock();
+        TossTokenManager manager = new TossTokenManager(client, clock);
+
+        assertThat(manager.getAccessToken()).isEqualTo("token-a");
+        manager.invalidateIfMatches("token-a");
+        assertThat(manager.getAccessToken()).isEqualTo("token-a");
+
+        // 같은 토큰이 다시 401이면 쿨다운 동안 재발급을 되풀이하지 않는다.
+        clock.advance(Duration.ofSeconds(1));
+        manager.invalidateIfMatches("token-a");
+        assertThat(manager.getAccessToken()).isEqualTo("token-a");
+
+        clock.advance(TossTokenManager.INVALIDATE_COOLDOWN);
+        manager.invalidateIfMatches("token-a");
+        assertThat(manager.getAccessToken()).isEqualTo("token-b");
         verify(client, times(3)).issue();
     }
 }

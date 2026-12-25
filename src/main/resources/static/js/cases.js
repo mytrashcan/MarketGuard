@@ -179,6 +179,11 @@ export async function openCase(id, { userOpened = false, preserveEdits = false }
         }
     } catch (error) {
         if (request !== state.detailRequest) return;
+        // 요청 중에 사용자가 입력을 시작했으면 실패 화면으로 폼을 지우지 않는다.
+        if (preserveEdits && state.detail?.id === id && hasUnsavedDetailEdits()) {
+            toast("열린 사건을 새로고침하지 못했습니다.", { body: "작성 중인 내용은 그대로 두었습니다. 저장한 뒤 다시 시도하세요." });
+            return;
+        }
         host.innerHTML = `<div class="detail">${crumb(id)}${errorLine("사건을 불러오지 못했습니다.", error)}</div>`;
         bindCrumb();
         if (state.focusCaseIdPending === id) {
