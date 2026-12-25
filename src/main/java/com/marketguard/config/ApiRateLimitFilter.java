@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -19,7 +18,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * X-Forwarded-For chain past the configured trusted proxies). Counters live in a bounded
  * {@link FixedWindowCounter}.
  */
-@Component
 public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     private static final int MAX_TRACKED_CLIENTS = 10_000;

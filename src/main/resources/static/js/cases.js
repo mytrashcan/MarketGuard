@@ -42,9 +42,11 @@ export function initCases({ onNavigate }) {
     $("filterSeverity").addEventListener("change", event => setFilters({ severity: event.target.value }));
     $("filterSort").addEventListener("change", event => setFilters({ sort: event.target.value }));
     $("filterStock").addEventListener("input", event => {
-        const value = event.target.value.replace(/\D/g, "").slice(0, 6);
+        const value = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 6);
         event.target.value = value;
-        if (value.length === 0 || value.length === 6) setFilters({ stockCode: value });
+        if (value.length === 0 || /^\d{6}$/.test(value) || MARKET_SYMBOLS.has(value)) {
+            setFilters({ stockCode: value });
+        }
     });
     $("casePrev").addEventListener("click", () => { if (state.page > 0) { state.page--; loadCases({ announceResult: true }); } });
     $("caseNext").addEventListener("click", () => { state.page++; loadCases({ announceResult: true }); });
@@ -152,7 +154,7 @@ export function stepCase(offset) {
  * userOpened: 사용자가 사건을 연 경우에만 제목으로 포커스를 옮기고 알린다.
  * 새로고침·실시간 갱신으로 다시 그릴 때는 포커스를 빼앗지 않는다.
  */
-export async function openCase(id, { userOpened = false } = {}) {
+export async function openCase(id, { userOpened = false, preserveEdits = false } = {}) {
     const request = ++state.detailRequest;
     if (userOpened) state.focusCaseIdPending = id;
     state.selectedId = id;
@@ -164,6 +166,10 @@ export async function openCase(id, { userOpened = false } = {}) {
     try {
         const detail = await api.caseDetail(id);
         if (request !== state.detailRequest) return;
+        if (preserveEdits && state.detail?.id === detail.id && hasUnsavedDetailEdits()) {
+            toast("열린 사건에 새 신호가 도착했습니다.", { body: "작성 중인 내용을 저장한 뒤 새로고침하세요." });
+            return;
+        }
         state.detail = detail;
         renderDetail(detail);
         if (state.focusCaseIdPending === detail.id) {
@@ -173,6 +179,11 @@ export async function openCase(id, { userOpened = false } = {}) {
         }
     } catch (error) {
         if (request !== state.detailRequest) return;
+        // 요청 중에 사용자가 입력을 시작했으면 실패 화면으로 폼을 지우지 않는다.
+        if (preserveEdits && state.detail?.id === id && hasUnsavedDetailEdits()) {
+            toast("열린 사건을 새로고침하지 못했습니다.", { body: "작성 중인 내용은 그대로 두었습니다. 저장한 뒤 다시 시도하세요." });
+            return;
+        }
         host.innerHTML = `<div class="detail">${crumb(id)}${errorLine("사건을 불러오지 못했습니다.", error)}</div>`;
         bindCrumb();
         if (state.focusCaseIdPending === id) {
@@ -192,6 +203,26 @@ export function closeCaseDetail() {
 }
 
 export const selectedCaseId = () => state.selectedId;
+
+function hasUnsavedDetailEdits() {
+    return Boolean(
+        $("caseNote")?.value.trim()
+        || $("reviewStatus")?.value
+        || $("reviewReason")?.value
+        || $("reviewDetail")?.value.trim()
+    );
+}
+
+/** 실시간 신호가 들어왔을 때 현재 열린 같은 종목 사건만 갱신하되, 작성 중인 입력은 덮어쓰지 않는다. */
+export function refreshOpenCase(stockCode) {
+    if (!state.selectedId) return;
+    if (stockCode && state.detail?.stockCode && state.detail.stockCode !== stockCode) return;
+    if (hasUnsavedDetailEdits()) {
+        toast("열린 사건에 새 신호가 도착했습니다.", { body: "작성 중인 내용을 저장한 뒤 새로고침하세요." });
+        return;
+    }
+    openCase(state.selectedId, { preserveEdits: true });
+}
 
 function crumb(id) {
     return `<nav class="crumb" aria-label="위치"><button type="button" data-back>사건</button><span>/</span><span>#${Number(id)}</span></nav>`;

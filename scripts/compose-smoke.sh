@@ -15,7 +15,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker compose up --build --detach --wait --wait-timeout 180
+if [ -n "${MARKETGUARD_IMAGE:-}" ]; then
+  docker compose up --no-build --detach --wait --wait-timeout 180
+else
+  docker compose up --build --detach --wait --wait-timeout 180
+fi
 
 base_url="http://127.0.0.1:${HOST_PORT:-5050}"
 curl --fail --silent --show-error "${base_url}/actuator/health/liveness" >/dev/null

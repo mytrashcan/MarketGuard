@@ -10,7 +10,6 @@ import java.time.Clock;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -22,7 +21,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * {@code 401} for a request that actually carried credentials counts: the anonymous Basic
  * challenge a browser receives before its login prompt, and successful requests, never do.
  */
-@Component
 public class AuthFailureThrottleFilter extends OncePerRequestFilter {
 
     static final int MAX_FAILURES_PER_MINUTE = 10;

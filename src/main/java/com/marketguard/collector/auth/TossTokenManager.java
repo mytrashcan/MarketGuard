@@ -25,15 +25,24 @@ public class TossTokenManager {
     static final Duration MAX_BACKOFF = Duration.ofMinutes(10);
     /** Toss가 요청한 대기의 상한. 터무니없이 큰 Retry-After가 시각 계산을 넘치게 하거나 수집을 며칠씩 멈추지 않도록. */
     static final Duration MAX_REQUESTED_WAIT = Duration.ofHours(24);
+    /** 지속적인 401 응답으로 토큰 재발급 루프가 돌지 않도록 무효화 간 최소 간격을 둔다. */
+    static final Duration INVALIDATE_COOLDOWN = Duration.ofSeconds(10);
 
     private final TossTokenClient tokenClient;
     private final Clock clock;
 
-    private volatile String cachedToken;
-    private volatile Instant expiresAt = Instant.EPOCH;
-    /** 다음 발급 시도가 허용되는 시각. 아래 두 필드는 this 잠금 안에서만 바꾼다. */
+    private record CachedToken(String value, Instant expiresAt) {
+        boolean isValidAt(Instant now) {
+            return now.isBefore(expiresAt);
+        }
+    }
+
+    private volatile CachedToken cached;
+    /** 다음 발급 시도가 허용되는 시각. 아래 네 필드는 this 잠금 안에서만 바꾼다. */
     private Instant nextAttemptAt = Instant.EPOCH;
     private int consecutiveFailures;
+    private Instant lastInvalidatedAt = Instant.EPOCH;
+    private String lastInvalidatedToken;
 
     public TossTokenManager(TossTokenClient tokenClient, Clock clock) {
         this.tokenClient = tokenClient;
@@ -41,18 +50,20 @@ public class TossTokenManager {
     }
 
     public String getAccessToken() {
-        if (isValid()) {
-            return cachedToken;
+        CachedToken current = cached;
+        if (current != null && current.isValidAt(clock.instant())) {
+            return current.value();
         }
         synchronized (this) {
-            if (isValid()) {                 // 다른 스레드가 이미 갱신했는지 재확인
-                return cachedToken;
+            current = cached;
+            if (current != null && current.isValidAt(clock.instant())) { // 다른 스레드가 이미 갱신했는지 재확인
+                return current.value();
             }
             if (clock.instant().isBefore(nextAttemptAt)) {
                 throw new TossTokenUnavailableException(nextAttemptAt);
             }
             try {
-                refresh();
+                current = refresh();
             } catch (RuntimeException exception) {
                 consecutiveFailures++;
                 Duration wait = backoff(consecutiveFailures, exception);
@@ -64,7 +75,33 @@ public class TossTokenManager {
             }
             consecutiveFailures = 0;
             nextAttemptAt = Instant.EPOCH;
-            return cachedToken;
+            return current.value();
+        }
+    }
+
+    /**
+     * 시장데이터 호출이 401을 돌려줬을 때, 실패한 토큰이 현재 캐시된 토큰과 같으면 즉시 비워 다음 요청에서 재발급하게 한다.
+     * 이미 다른 스레드가 새 토큰으로 교체했거나 직전에 무효화한 경우에는 무시한다.
+     */
+    public void invalidateIfMatches(String failedToken) {
+        if (failedToken == null || failedToken.isBlank()) {
+            return;
+        }
+        synchronized (this) {
+            CachedToken current = cached;
+            if (current == null || !failedToken.equals(current.value())) {
+                return;
+            }
+            Instant now = clock.instant();
+            // 쿨다운은 같은 토큰 값이 다시 발급된 경우에만 적용한다. 새로 발급된 다른 토큰은 즉시 무효화한다.
+            if (failedToken.equals(lastInvalidatedToken)
+                    && now.isBefore(lastInvalidatedAt.plus(INVALIDATE_COOLDOWN))) {
+                return;
+            }
+            lastInvalidatedToken = failedToken;
+            lastInvalidatedAt = now;
+            cached = null;
+            log.warn("토스 액세스 토큰이 401 응답으로 무효화되었습니다. 다음 요청에서 재발급합니다.");
         }
     }
 
@@ -87,11 +124,7 @@ public class TossTokenManager {
                 : failure.getClass().getSimpleName();
     }
 
-    private boolean isValid() {
-        return cachedToken != null && clock.instant().isBefore(expiresAt);
-    }
-
-    private void refresh() {
+    private CachedToken refresh() {
         TokenResponse response = tokenClient.issue();
         if (response == null || response.accessToken() == null || response.accessToken().isBlank()) {
             throw new IllegalStateException("토스 토큰 응답이 비어 있습니다.");
@@ -109,8 +142,9 @@ public class TossTokenManager {
         } catch (RuntimeException exception) {
             throw new IllegalStateException("토스 토큰 유효기간이 올바르지 않습니다.", exception);
         }
-        this.cachedToken = response.accessToken();
-        this.expiresAt = refreshedExpiresAt;
-        log.info("토스 액세스 토큰 갱신 완료 (만료 예정: {})", expiresAt);
+        CachedToken refreshed = new CachedToken(response.accessToken(), refreshedExpiresAt);
+        this.cached = refreshed;
+        log.info("토스 액세스 토큰 갱신 완료 (만료 예정: {})", refreshedExpiresAt);
+        return refreshed;
     }
 }

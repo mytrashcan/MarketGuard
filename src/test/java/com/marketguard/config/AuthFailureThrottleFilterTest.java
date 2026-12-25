@@ -57,12 +57,24 @@ class AuthFailureThrottleFilterTest {
     void countsFailuresPerForwardedClientBehindTrustedProxy() throws Exception {
         AuthFailureThrottleFilter filter = filter(1);
 
+        // Standard reverse proxy appends the connecting client IP; its own IP is remoteAddr.
         for (int attempt = 0; attempt < LIMIT; attempt++) {
-            invoke(filter, "10.0.0.1", "203.0.113.7, 10.0.0.1", 401);
+            invoke(filter, "10.0.0.1", "203.0.113.7", 401);
         }
 
-        assertThat(invoke(filter, "10.0.0.1", "203.0.113.7, 10.0.0.1", 200).getStatus()).isEqualTo(429);
-        assertThat(invoke(filter, "10.0.0.1", "203.0.113.9, 10.0.0.1", 200).getStatus()).isEqualTo(200);
+        assertThat(invoke(filter, "10.0.0.1", "203.0.113.7", 200).getStatus()).isEqualTo(429);
+        assertThat(invoke(filter, "10.0.0.1", "203.0.113.9", 200).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void cannotBypassThrottleBySpoofingLeftSideOfForwardedFor() throws Exception {
+        AuthFailureThrottleFilter filter = filter(1);
+
+        for (int attempt = 0; attempt < LIMIT; attempt++) {
+            invoke(filter, "10.0.0.1", "198.51.100." + attempt + ", 203.0.113.7", 401);
+        }
+
+        assertThat(invoke(filter, "10.0.0.1", "198.51.100.99, 203.0.113.7", 200).getStatus()).isEqualTo(429);
     }
 
     private static AuthFailureThrottleFilter filter(int trustedProxies) {

@@ -51,11 +51,14 @@ function csrfToken() {
     return csrfPromise;
 }
 
-const isAuthFailure = response => response.status === 401 || response.status === 403;
+function refreshCsrfToken() {
+    csrfPromise = null;
+    return csrfToken();
+}
 
-/** 상태 변경·메모 작성 요청. 운영자 토큰이 필요하면 대화상자로 묻고 이 브라우저에 저장한다. */
+/** 상태 변경·메모 작성 요청. CSRF 만료(403)는 토큰을 1회 재발급해 재시도하고, 401만 운영자 토큰을 묻는다. */
 export async function writeApi(url, method, body) {
-    const csrf = await csrfToken();
+    let csrf = await csrfToken();
     const send = operatorToken => request(url, {
         method,
         headers: {
@@ -69,13 +72,21 @@ export async function writeApi(url, method, body) {
 
     let operatorToken = storage.get(OPERATOR_TOKEN_KEY);
     let response = await send(operatorToken);
-    let rejected = Boolean(operatorToken) && isAuthFailure(response);
-    while (isAuthFailure(response)) {
+    if (response.status === 403) {
+        csrf = await refreshCsrfToken();
+        response = await send(operatorToken);
+    }
+    let rejected = Boolean(operatorToken) && response.status === 401;
+    while (response.status === 401) {
         if (rejected) storage.set(OPERATOR_TOKEN_KEY, null);
         operatorToken = await askOperatorToken(rejected);
         if (!operatorToken) throw new ApiError(401, "OPERATOR_TOKEN_CANCELLED");
         response = await send(operatorToken);
-        rejected = isAuthFailure(response);
+        if (response.status === 403) {
+            csrf = await refreshCsrfToken();
+            response = await send(operatorToken);
+        }
+        rejected = response.status === 401;
         if (!rejected) storage.set(OPERATOR_TOKEN_KEY, operatorToken);
     }
     if (!response.ok) throw await toError(response);

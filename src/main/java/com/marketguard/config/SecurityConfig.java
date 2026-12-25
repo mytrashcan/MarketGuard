@@ -1,6 +1,7 @@
 package com.marketguard.config;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,9 +33,10 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain applicationSecurity(HttpSecurity http,
                                             MarketGuardSecurityProperties properties,
-                                            AuthFailureThrottleFilter authFailureThrottleFilter,
-                                            ApiRateLimitFilter apiRateLimitFilter,
-                                            OperatorTokenFilter operatorTokenFilter) throws Exception {
+                                            Clock clock) throws Exception {
+        AuthFailureThrottleFilter authFailureThrottleFilter = new AuthFailureThrottleFilter(properties, clock);
+        OperatorTokenFilter operatorTokenFilter = new OperatorTokenFilter(properties);
+        ApiRateLimitFilter apiRateLimitFilter = new ApiRateLimitFilter(properties, clock);
         CookieCsrfTokenRepository csrfTokenRepository = csrfTokenRepository(properties);
 
         http.csrf(csrf -> {
@@ -77,20 +79,29 @@ public class SecurityConfig {
                             .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                             .anyRequest().authenticated())
                     .httpBasic(basic -> basic.authenticationEntryPoint((request, response, exception) -> {
-                        response.setStatus(401);
                         response.setHeader("WWW-Authenticate", "Basic realm=\"marketguard\"");
-                        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-                        response.getWriter().write(
-                                "{\"code\":\"AUTHENTICATION_REQUIRED\",\"message\":\"Authentication is required\"}");
+                        writeAuthenticationRequired(response);
                     }));
         } else {
-            http.authorizeHttpRequests(authorize -> authorize
+            // 로컬 모드의 쓰기도 인증 실패는 401로 알린다. 403은 CSRF 실패에만 쓰이므로
+            // 대시보드가 "운영자 토큰 입력"과 "CSRF 토큰 재발급"을 구분할 수 있다.
+            http.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                            (request, response, exception) -> writeAuthenticationRequired(response)))
+                    .authorizeHttpRequests(authorize -> authorize
                     .requestMatchers(HttpMethod.PATCH, "/api/cases/*/status").authenticated()
                     .requestMatchers(HttpMethod.POST, "/api/cases/*/notes").authenticated()
                     .anyRequest().permitAll());
         }
         return http.build();
+    }
+
+    private static void writeAuthenticationRequired(jakarta.servlet.http.HttpServletResponse response)
+            throws java.io.IOException {
+        response.setStatus(401);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write(
+                "{\"code\":\"AUTHENTICATION_REQUIRED\",\"message\":\"Authentication is required\"}");
     }
 
     static CookieCsrfTokenRepository csrfTokenRepository(MarketGuardSecurityProperties properties) {
